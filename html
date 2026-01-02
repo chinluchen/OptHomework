@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VisionAI 視光助教</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @keyframes spin-slow {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+        .animate-spin-slow {
+            animation: spin-slow 4s linear infinite;
+        }
+        .fade-in {
+            animation: fadeIn 0.6s ease-out;
+        }
+        .zoom-in {
+            animation: zoomIn 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        .slide-up {
+            animation: slideUp 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+        @keyframes zoomIn {
+            from { opacity: 0; transform: scale(0.95) translateY(10px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+        @keyframes slideUp {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #e2e8f0;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #cbd5e1;
+        }
+    </style>
+</head>
+<body class="bg-slate-50">
+    <div id="app"></div>
+
+    <!-- 設定 Import Map 以支援模組導入 -->
+    <script type="importmap">
+    {
+      "imports": {
+        "vue": "https://unpkg.com/vue@3/dist/vue.esm-browser.js",
+        "lucide-vue-next": "https://esm.sh/lucide-vue-next@latest"
+      }
+    }
+    </script>
+
+    <script type="module">
+        import { createApp, ref, reactive } from 'vue';
+        import { 
+            Layout, PlusCircle, History, FileText, CheckCircle, 
+            Clock, AlertCircle, ExternalLink, Play, ChevronRight, Menu, X 
+        } from 'lucide-vue-next';
+
+        const App = {
+            components: {
+                Layout, PlusCircle, History, FileText, CheckCircle, 
+                Clock, AlertCircle, ExternalLink, Play, ChevronRight, Menu, X 
+            },
+            setup() {
+                const SOP_TYPES = [
+                    { id: 'cover-test', name: '遮蓋測試 (Cover Test)' },
+                    { id: 'refraction', name: '自覺式驗光 (Subjective Refraction)' },
+                    { id: 'slit-lamp', name: '裂隙燈檢查 (Slit Lamp)' },
+                    { id: 'ophthalmoscopy', name: '眼底鏡檢查 (Ophthalmoscopy)' },
+                ];
+
+                const initialSubmissions = [
+                    {
+                        id: '1',
+                        type: '遮蓋測試 (Cover Test)',
+                        url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+                        status: 'Completed',
+                        score: 88,
+                        date: '2025-12-28',
+                        transcript: '現在我要檢查你的眼位。請你看前方那個 E 字。我現在遮住你的右眼，觀察左眼是否有移動...好，現在換左眼...',
+                        feedback: '1. 術語使用正確。\n2. 步驟完整，涵蓋了視標確認與單眼遮蓋。\n3. 建議：提醒病患保持放鬆的語氣可以再更親切一點。',
+                    },
+                    {
+                        id: '2',
+                        type: '裂隙燈檢查 (Slit Lamp)',
+                        url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+                        status: 'Analyzing',
+                        score: null,
+                        date: '2026-01-02',
+                        transcript: '',
+                        feedback: '',
+                    }
+                ];
+
+                const activeTab = ref('dashboard');
+                const isMenuOpen = ref(false);
+                const submissions = reactive(initialSubmissions);
+                const selectedAssignment = ref(null);
+                const newUrl = ref('');
+                const newType = ref(SOP_TYPES[0].name);
+                const isSubmitting = ref(false);
+
+                const handleFormSubmit = () => {
+                    isSubmitting.value = true;
+                    setTimeout(() => {
+                        const newEntry = {
+                            id: Date.now().toString(),
+                            type: newType.value,
+                            url: newUrl.value,
+                            status: 'Analyzing',
+                            score: null,
+                            date: new Date().toISOString().split('T')[0],
+                            transcript: 'AI 正在努力轉譯中...',
+                            feedback: '分析預計在 2 分鐘內完成。',
+                        };
+                        submissions.unshift(newEntry);
+                        newUrl.value = '';
+                        isSubmitting.value = false;
+                        activeTab.value = 'dashboard';
+                    }, 800);
+                };
+
+                const getYoutubeId = (url) => {
+                    if (!url) return null;
+                    const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|\&v=)([^#\&\?]*).*/;
+                    const match = url.match(regExp);
+                    return (match && match[2].length === 11) ? match[2] : null;
+                };
+
+                const viewDetails = (item) => {
+                    selectedAssignment.value = item;
+                    activeTab.value = 'results';
+                };
+
+                const navigateTo = (tab) => {
+                    activeTab.value = tab;
+                    isMenuOpen.value = false;
+                };
+
+                return {
+                    SOP_TYPES, activeTab, isMenuOpen, submissions, selectedAssignment,
+                    newUrl, newType, isSubmitting, handleFormSubmit, getYoutubeId,
+                    viewDetails, navigateTo
+                };
+            },
+            template: `
+                <div class="min-h-screen font-sans text-slate-900">
+                    <!-- 導航列 -->
+                    <nav class="bg-blue-800 text-white shadow-lg sticky top-0 z-50">
+                        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                            <div class="flex items-center justify-between h-16">
+                                <div class="flex items-center cursor-pointer" @click="navigateTo('dashboard')">
+                                    <div class="bg-blue-600 p-1.5 rounded-lg mr-2">
+                                        <Layout class="w-6 h-6 text-white" />
+                                    </div>
+                                    <span class="text-xl font-bold tracking-tight">VisionAI 視光助教</span>
+                                </div>
+                                
+                                <div class="hidden md:block">
+                                    <div class="ml-10 flex items-baseline space-x-2">
+                                        <button 
+                                            @click="navigateTo('dashboard')" 
+                                            :class="['px-4 py-2 rounded-lg text-sm font-bold transition-all', activeTab === 'dashboard' ? 'bg-blue-900 text-white shadow-inner' : 'text-blue-100 hover:bg-blue-700']"
+                                        >作業儀表板</button>
+                                        <button 
+                                            @click="navigateTo('submit')" 
+                                            :class="['px-4 py-2 rounded-lg text-sm font-bold transition-all', activeTab === 'submit' ? 'bg-blue-900 text-white shadow-inner' : 'text-blue-100 hover:bg-blue-700']"
+                                        >提交新作業</button>
+                                    </div>
+                                </div>
+
+                                <div class="md:hidden">
+                                    <button @click="isMenuOpen = !isMenuOpen" class="p-2 rounded-md hover:bg-blue-700 transition">
+                                        <X v-if="isMenuOpen" class="w-6 h-6" />
+                                        <Menu v-else class="w-6 h-6" />
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                        <div v-if="isMenuOpen" class="md:hidden bg-blue-800 px-2 pt-2 pb-3 space-y-1 sm:px-3 border-t border-blue-700 shadow-xl">
+                            <button @click="navigateTo('dashboard')" class="block px-4 py-3 rounded-md text-base font-bold w-full text-left hover:bg-blue-700">作業儀表板</button>
+                            <button @click="navigateTo('submit')" class="block px-4 py-3 rounded-md text-base font-bold w-full text-left hover:bg-blue-700">提交新作業</button>
+                        </div>
+                    </nav>
+
+                    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+                        <!-- 儀表板視圖 -->
+                        <section v-if="activeTab === 'dashboard'" class="fade-in">
+                            <header class="mb-10 flex flex-col md:flex-row md:items-end justify-between gap-4">
+                                <div>
+                                    <h1 class="text-3xl font-black text-slate-900 tracking-tight">學習歷程儀表板</h1>
+                                    <p class="text-slate-500 mt-1 font-medium">歡迎回來！AI 助教已為您準備好最新的練習分析。</p>
+                                </div>
+                                <button @click="navigateTo('submit')" class="flex items-center justify-center bg-blue-600 text-white px-6 py-3 rounded-xl font-bold hover:bg-blue-700 transition-all shadow-lg shadow-blue-200 active:scale-95">
+                                    <PlusCircle class="w-5 h-5 mr-2" /> 開始新提交
+                                </button>
+                            </header>
+
+                            <div class="grid grid-cols-1 gap-4">
+                                <div v-for="item in submissions" :key="item.id" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 hover:border-blue-300 hover:shadow-md transition-all flex flex-col md:flex-row md:items-center justify-between gap-4 group">
+                                    <div class="flex items-center gap-5">
+                                        <div :class="['p-4 rounded-2xl transition-colors', item.status === 'Completed' ? 'bg-green-50 text-green-600' : 'bg-amber-50 text-amber-600']">
+                                            <CheckCircle v-if="item.status === 'Completed'" class="w-6 h-6" />
+                                            <Clock v-else class="w-6 h-6 animate-spin-slow" />
+                                        </div>
+                                        <div>
+                                            <h3 class="font-bold text-lg text-slate-800 leading-tight mb-1">{{ item.type }}</h3>
+                                            <div class="flex flex-wrap items-center text-sm text-slate-400 gap-4 font-medium">
+                                                <span class="flex items-center"><History class="w-4 h-4 mr-1.5 text-slate-300" /> {{ item.date }}</span>
+                                                <span class="flex items-center max-w-[240px] truncate"><ExternalLink class="w-4 h-4 mr-1.5 text-slate-300" /> {{ item.url }}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center justify-between md:justify-end gap-8 border-t md:border-t-0 pt-4 md:pt-0">
+                                        <div v-if="item.score !== null" class="text-right">
+                                            <div class="text-3xl font-black text-blue-600 leading-none">{{ item.score }}</div>
+                                            <div class="text-[10px] text-slate-400 uppercase font-black tracking-widest mt-1">Score</div>
+                                        </div>
+                                        <button @click="viewDetails(item)" class="flex items-center bg-slate-50 text-blue-600 px-4 py-2 rounded-lg font-bold hover:bg-blue-50 transition-colors group-hover:pr-3">
+                                            查看詳情 <ChevronRight class="w-5 h-5 ml-1 transition-transform group-hover:translate-x-1" />
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </section>
+
+                        <!-- 提交作業視圖 -->
+                        <section v-else-if="activeTab === 'submit'" class="max-w-2xl mx-auto zoom-in">
+                            <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden">
+                                <div class="bg-blue-600 p-8 text-white text-center">
+                                    <div class="inline-flex p-4 bg-white/10 rounded-2xl mb-4 backdrop-blur-sm">
+                                        <PlusCircle class="w-10 h-10 text-white" />
+                                    </div>
+                                    <h2 class="text-2xl font-black mb-2">提交新的練習作業</h2>
+                                    <p class="text-blue-100 font-medium opacity-80">貼上 YouTube 連結，讓 AI 開始分析您的專業口述內容。</p>
+                                </div>
+                                <form @submit.prevent="handleFormSubmit" class="p-8 md:p-10 space-y-8">
+                                    <div>
+                                        <label class="block text-sm font-black text-slate-700 mb-3 uppercase tracking-wider">YouTube 影片連結</label>
+                                        <input v-model="newUrl" type="url" required placeholder="https://www.youtube.com/watch?v=..." class="w-full px-5 py-4 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:ring-4 focus:ring-blue-50 focus:border-blue-500 outline-none transition-all font-medium" />
+                                        <p class="text-xs text-slate-400 mt-3 flex items-center"><AlertCircle class="w-3.5 h-3.5 mr-1.5" /> 建議影片設為「不公開」，以維護個人隱私。</p>
+                                    </div>
+                                    <div>
+                                        <label class="block text-sm font-black text-slate-700 mb-3 uppercase tracking-wider">臨床技術類別</label>
+                                        <select v-model="newType" class="w-full px-5 py-4 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:ring-4 focus:ring-blue-50 focus:border-blue-500 outline-none transition-all font-bold appearance-none cursor-pointer">
+                                            <option v-for="type in SOP_TYPES" :key="type.id" :value="type.name">{{ type.name }}</option>
+                                        </select>
+                                    </div>
+                                    <button type="submit" :disabled="isSubmitting" class="w-full bg-blue-600 text-white py-5 rounded-2xl font-black text-xl hover:bg-blue-700 shadow-xl shadow-blue-100 transition-all active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-3">
+                                        <Clock v-if="isSubmitting" class="w-6 h-6 animate-spin" />
+                                        {{ isSubmitting ? '正在處理請求...' : '確認提交並分析' }}
+                                    </button>
+                                </form>
+                            </div>
+                        </section>
+
+                        <!-- 結果詳情視圖 -->
+                        <section v-else-if="activeTab === 'results' && selectedAssignment" class="slide-up">
+                            <button @click="navigateTo('dashboard')" class="mb-8 flex items-center text-slate-400 hover:text-blue-600 transition font-bold group">
+                                <ChevronRight class="w-5 h-5 rotate-180 mr-1 group-hover:-translate-x-1 transition-transform" /> 返回儀表板
+                            </button>
+                            <div class="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
+                                <div class="lg:col-span-2 space-y-8">
+                                    <div class="bg-white p-5 rounded-3xl shadow-sm border border-slate-200">
+                                        <div class="aspect-video bg-slate-900 rounded-2xl overflow-hidden shadow-2xl flex items-center justify-center relative">
+                                            <iframe v-if="getYoutubeId(selectedAssignment.url)" class="w-full h-full" :src="'https://www.youtube.com/embed/' + getYoutubeId(selectedAssignment.url)" allowfullscreen></iframe>
+                                        </div>
+                                        <div class="mt-6">
+                                            <h2 class="text-2xl font-black text-slate-900">{{ selectedAssignment.type }}</h2>
+                                            <p class="text-slate-400 font-bold text-sm">提交日期: {{ selectedAssignment.date }}</p>
+                                        </div>
+                                    </div>
+                                    <div class="bg-white rounded-3xl shadow-sm border border-slate-200 overflow-hidden">
+                                        <div class="bg-slate-50 px-8 py-5 border-b border-slate-100 flex items-center">
+                                            <FileText class="w-5 h-5 mr-3 text-blue-500" />
+                                            <h3 class="font-black text-slate-700 uppercase tracking-wider text-sm">口語轉譯逐字稿 (Whisper AI)</h3>
+                                        </div>
+                                        <div class="p-8 max-h-[400px] overflow-y-auto bg-white font-serif text-lg leading-relaxed text-slate-600 italic">
+                                            <p v-if="selectedAssignment.transcript">"{{ selectedAssignment.transcript }}"</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <aside class="space-y-8 lg:sticky lg:top-24">
+                                    <div class="bg-white rounded-3xl shadow-xl border-2 border-blue-600 p-8">
+                                        <h3 class="text-sm font-black text-slate-400 uppercase tracking-widest mb-4">AI 總結評分</h3>
+                                        <div class="flex items-baseline gap-2 mb-8">
+                                            <span class="text-7xl font-black text-blue-600">{{ selectedAssignment.score || '--' }}</span>
+                                            <span class="text-2xl text-slate-300 font-black">/ 100</span>
+                                        </div>
+                                        <div class="bg-blue-50 rounded-2xl p-6">
+                                            <h4 class="font-black text-blue-800 text-xs mb-3 uppercase tracking-widest flex items-center"><AlertCircle class="w-4 h-4 mr-2" /> 關鍵反饋建議</h4>
+                                            <p class="text-sm text-blue-900 font-bold leading-relaxed">{{ selectedAssignment.feedback || '分析正在生成中...' }}</p>
+                                        </div>
+                                    </div>
+                                    <div class="bg-white rounded-3xl shadow-sm border border-slate-200 p-8">
+                                        <h4 class="font-black text-slate-800 mb-6 flex items-center text-sm uppercase tracking-wider"><CheckCircle class="w-5 h-5 mr-3 text-green-500" /> 下一步行動指引</h4>
+                                        <ul class="space-y-5">
+                                            <li class="flex items-start">
+                                                <div class="flex-shrink-0 w-6 h-6 bg-blue-100 text-blue-600 rounded-lg flex items-center justify-center mr-4 text-xs font-black">01</div>
+                                                <p class="text-sm text-slate-600 font-medium">複習課本關於檢查流程順序的章節。</p>
+                                            </li>
+                                        </ul>
+                                        <button class="w-full mt-8 py-4 border-2 border-slate-100 rounded-2xl font-black text-slate-400 hover:border-blue-200 hover:text-blue-600 hover:bg-blue-50 transition-all text-sm uppercase tracking-widest">申請人工覆核</button>
+                                    </div>
+                                </aside>
+                            </div>
+                        </section>
+                    </main>
+
+                    <footer class="mt-20 border-t border-slate-200 py-12 text-center">
+                        <p class="text-slate-400 text-xs font-black uppercase tracking-widest">&copy; 2026 VisionAI 教育平台 - 致力於提升視光專業品質</p>
+                    </footer>
+                </div>
+            `
+        };
+
+        createApp(App).mount('#app');
+    </script>
+</body>
+</html>
